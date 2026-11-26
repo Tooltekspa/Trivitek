@@ -348,7 +348,11 @@
       <button class="iconbtn" onclick="App.go('home')">←</button>
       <h2 id="lobby-title">Sala de espera</h2>
     </div>
-    <div class="card">
+    <div class="card" id="lobby-vote-note" style="display:none;text-align:center">
+      <div class="display" style="font-size:24px">🗳️ Votación anónima</div>
+      <div class="muted" style="margin-top:8px">No se piden nombres. Toca “Abrir votación” cuando estén listos.</div>
+    </div>
+    <div class="card" id="lobby-names-card">
       <label class="field">Agrega jugadores (o juega tú solo)</label>
       <div class="row">
         <input id="player-name" class="grow" placeholder="Nombre del jugador" onkeydown="if(event.key==='Enter')App.addPlayer()">
@@ -3213,10 +3217,13 @@ const App = (() => {
     state.game={ quiz, players:[], qIndex:-1, timerH:null };
     $('lobby-title').textContent=quiz.emoji+' '+quiz.title;
     $('lobby-players').innerHTML=''; $('player-name').value='';
-    // sugerir un jugador por defecto
+    // encuestas/votaciones: sin nombres, directo a la sala de espera
+    const vote=isVote(quiz.mode);
+    $('lobby-names-card').style.display = vote?'none':'';
+    $('lobby-vote-note').style.display  = vote?'':'none';
     renderPlayers();
     go('lobby');
-    $('player-name').focus();
+    if(!vote) $('player-name').focus();
   }
   function addPlayer(){
     const inp=$('player-name'); const nm=inp.value.trim();
@@ -3234,7 +3241,7 @@ const App = (() => {
       c.querySelector('button').onclick=()=>{ state.game.players.splice(i,1); renderPlayers(); };
       box.appendChild(c);
     });
-    $('start-btn').textContent = state.game.players.length<=1 ? '¡Jugar solo! 🚀' : `¡Empezar con ${state.game.players.length}! 🚀`;
+    $('start-btn').textContent = isVote(state.game.quiz.mode) ? 'Abrir votación 🗳️' : state.game.players.length<=1 ? '¡Jugar solo! 🚀' : `¡Empezar con ${state.game.players.length}! 🚀`;
   }
   function startGame(){
     const g=state.game;
