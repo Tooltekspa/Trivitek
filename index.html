@@ -427,10 +427,10 @@
     </div>
     <div class="card" style="margin-top:8px">
       <label class="field">PIN del juego</label>
-      <input id="join-pin" inputmode="numeric" maxlength="6" placeholder="------" style="font-family:'Fredoka';font-size:30px;letter-spacing:8px;text-align:center">
-      <label class="field" style="margin-top:14px">Tu nombre</label>
+      <input id="join-pin" inputmode="numeric" maxlength="6" placeholder="------" oninput="App.pinTyped()" style="font-family:'Fredoka';font-size:30px;letter-spacing:8px;text-align:center">
+      <label class="field" id="join-name-label" style="margin-top:14px">Tu nombre</label>
       <input id="join-name" maxlength="20" placeholder="¿Cómo te llamas?" onkeydown="if(event.key==='Enter')App.joinGame()">
-      <button class="btn" style="width:100%;margin-top:14px;font-size:20px" onclick="App.joinGame()">Entrar 🚀</button>
+      <button class="btn" style="width:100%;margin-top:14px;font-size:20px" id="join-btn" onclick="App.joinGame()">Entrar 🚀</button>
     </div>
   </section>
 
@@ -3937,18 +3937,40 @@ const App = (() => {
   }
 
   /* ---------- JUGADOR ---------- */
+  function setJoinNameVisible(show){
+    $('join-name-label').style.display = show?'':'none';
+    $('join-name').style.display = show?'':'none';
+    $('join-btn').textContent = show?'Entrar 🚀':'Entrar a la votación 🗳️';
+  }
+  async function getMeta(pin){
+    await fbReady();
+    return (await roomRef(pin,'meta').get()).val();
+  }
   async function joinEntry(prefillPin){
-    // muestra la pantalla para unirse de inmediato
-    $('join-pin').value = prefillPin||''; $('join-name').value='';
-    go('join'); setTimeout(()=>$( prefillPin?'join-name':'join-pin').focus(),100);
-    if(prefillPin){
-      // en paralelo: si es una votación anónima, entra directo sin pedir nombre
+    $('join-pin').value = prefillPin||''; $('join-name').value=''; setJoinNameVisible(true);
+    if(!prefillPin){ go('join'); setTimeout(()=>$('join-pin').focus(),100); return; }
+    // link/QR con PIN: primero averigua el tipo de sala, sin mostrar el formulario de nombre
+    go('live');
+    $('screen-live').innerHTML='<div class="waiting"><div class="spinner"></div><div class="display" style="font-size:22px">Conectando a la sala…</div><div class="muted">PIN '+esc(String(prefillPin))+'</div></div>';
+    let m=null;
+    try{ m=await getMeta(prefillPin); }catch(e){}
+    if(live.role) return;
+    if(m && isVote(m.mode)){ enterPoll(prefillPin); return; }   // encuesta/votación: directo, sin nombre
+    go('join'); setTimeout(()=>$('join-name').focus(),100);
+    if(!m) toast('No se pudo verificar el PIN; revisa tu conexión');
+  }
+  let pinCheckH=null;
+  function pinTyped(){
+    const pin=$('join-pin').value.replace(/\D/g,'');
+    clearTimeout(pinCheckH); setJoinNameVisible(true);
+    if(pin.length<6) return;
+    pinCheckH=setTimeout(async()=>{
       try{
-        await fbReady();
-        const m=(await roomRef(prefillPin,'meta').get()).val();
-        if(m && isVote(m.mode) && !live.role && $('screen-join').classList.contains('active')){ enterPoll(prefillPin); }
+        const m=await getMeta(pin);
+        if($('join-pin').value.replace(/\D/g,'')!==pin || live.role) return;
+        if(m && isVote(m.mode)) enterPoll(pin);   // encuesta/votación: entra directo
       }catch(e){}
-    }
+    },250);
   }
   function enterPoll(pin){
     resetLive(); live.role='player'; live.pin=pin; live.voter=fbUid;
@@ -4198,7 +4220,7 @@ const App = (() => {
            nextQuestion, afterReveal, replay,
            adminEntry, adminLogin, adminLogout, changePinPrompt, editorBack,
            exportAll, deleteQuiz, duplicateQuiz,
-           hostStart, hostAdvance, hostEnd, joinEntry, joinGame, leaveLive, openScreen };
+           hostStart, hostAdvance, hostEnd, joinEntry, joinGame, pinTyped, leaveLive, openScreen };
 })();
 
 App.init();
